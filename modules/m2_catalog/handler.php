@@ -2,9 +2,9 @@
 <?php
 declare(strict_types=1);
 
-$rest = is_array($GLOBALS['__route__'] ?? null)
-    ? ($GLOBALS['__route__']['rest'] ?? '')
-    : ($GLOBALS['__route__'] ?? '');
+$rest = is_array($GLOBALS['__route'] ?? null)
+    ? ($GLOBALS['__route']['rest'] ?? '')
+    : ($GLOBALS['__route'] ?? '');
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 

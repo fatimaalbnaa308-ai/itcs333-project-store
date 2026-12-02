@@ -4,7 +4,7 @@
 | Student ID | Name | Module(s) owned |
 |---|---|---|
 | 20XXXXXX |  | m1_auth |
-| 20XXXXXX |  | m2_catalog |
+| 202402246 | Mariam Mansoor | m2_catalog |
 | 20XXXXXX |  | m3_cart |
 | 20XXXXXX |  | m4_orders |
 | 20XXXXXX |  | m5_admin |
@@ -14,6 +14,6 @@
 |---|---|---|
 | 4 |  |  |
 | 6 |  |  |
-| 10 |  |  |
-| 13 |  |  |
+| 10 | Mariam Mansoor | m2_catalog: built catalog UI in public/catalog/index.html  |
+| 13 | Mariam Mansoor | m2_catalog: implemented handler.php endpoints & integrated into repo |
 

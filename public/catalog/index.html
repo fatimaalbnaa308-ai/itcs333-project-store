@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Product Catalog - Campus Marketplace</title>
+    <style>
+        /* General Styles */
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, sans-serif; }
+        body { background-color: #f4f6f9; color: #333; }
+
+        /* 1. Header Component */
+        header {
+            background-color: #ffffff;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+            padding: 15px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+        .logo { font-size: 20px; font-weight: bold; color: #007bff; text-decoration: none; }
+        .nav-links { display: flex; gap: 20px; list-style: none; }
+        .nav-links a { text-decoration: none; color: #555; font-weight: 600; transition: color 0.2s; }
+        .nav-links a:hover { color: #007bff; }
+
+        /* Main Container */
+        .container { max-width: 1200px; margin: 30px auto; padding: 0 20px; }
+        h2 { margin-bottom: 15px; font-size: 20px; color: #444; }
+
+        /* Error Banner Style */
+        .error-banner { background: #fdecea; color: #b71c1c; border: 1px solid #f5c6cb; padding: 10px 14px; border-radius: 4px; margin-bottom: 20px; display: none; }
+
+        /* 2. Categories Container */
+        .categories-container {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+            overflow-x: auto;
+            padding-bottom: 5px;
+        }
+        .cat-btn {
+            background-color: #ffffff;
+            border: 1px solid #ddd;
+            padding: 8px 16px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: 600;
+            color: #555;
+            transition: all 0.2s;
+        }
+        .cat-btn:hover, .cat-btn.active {
+            background-color: #007bff;
+            color: #ffffff;
+            border-color: #007bff;
+        }
+
+        /* 3. Products Grid & Cards */
+        .products-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+            gap: 20px;
+        }
+        .product-card {
+            background: #ffffff;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.04);
+            transition: transform 0.2s, box-shadow 0.2s;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 15px;
+        }
+        .product-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.08);
+        }
+        .product-title { font-size: 16px; font-weight: bold; margin-bottom: 8px; color: #222; }
+        .product-price { font-size: 15px; font-weight: bold; color: #28a745; margin-bottom: 5px; }
+        .product-stock { font-size: 13px; color: #6c757d; margin-bottom: 12px; }
+        
+        .details-btn {
+            width: 100%;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 8px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: background-color 0.2s;
+        }
+        .details-btn:hover { background-color: #0056b3; }
+    </style>
+</head>
+<body>
+
+    <!----> Header Component -->
+    <header>
+        <a href="#" class="logo">Campus Marketplace</a>
+        <ul class="nav-links">
+            <li><a href="../index.html">Home</a></li>
+            <li><a href="#">Catalog</a></li>
+            <li><a href="#">Cart</a></li>
+        </ul>
+    </header>
+
+    <div class="container">
+        
+        <!-- Error Banner for Network / 503 Errors -->
+        <div id="error-banner" class="error-banner" role="alert"></div>
+
+        <!-- Categories Component -->
+        <h2>Categories</h2>
+        <div id="categories-container" class="categories-container">
+            <button class="cat-btn active" onclick="filterByCategory('')">All</button>
+        </div>
+
+        <!-- Products Catalog Grid -->
+        <h2>Products</h2>
+        <div class="products-grid" id="product-list">
+            <!-- Products will be loaded dynamically here -->
+        </div>
+
+    </div>
+
+    <!-- Include the shared frontend shell script -->
+    <script src="../app.js"></script>
+    <script>
+        // Global variable to keep track of active category filter
+        let currentCategoryId = '';
+
+        // Function to fetch and render categories
+        async function loadCategories() {
+            try {
+                const res = await apiFetch('/api/catalog/categories');
+                if (!res) return;
+                const body = await res.json();
+                
+                const container = document.getElementById('categories-container');
+                // Keep the "All" button and append category buttons dynamically
+                let html = `<button class="cat-btn ${currentCategoryId === '' ? 'active' : ''}" onclick="filterByCategory('')">All</button>`;
+                
+                if (body.data) {
+                    body.data.forEach(cat => {
+                        const isActive = currentCategoryId === cat.id ? 'active' : '';
+                        html += `<button class="cat-btn ${isActive}" onclick="filterByCategory(${cat.id})">${escapeHtml(cat.name)}</button>`;
+                    });
+                }
+                container.innerHTML = html;
+            } catch (err) {
+                console.error('Error loading categories:', err);
+            }
+        }
+
+        // Function to fetch and render products with optional category filtering
+        async function loadProducts(categoryId = '') {
+            let url = '/api/catalog/products';
+            if (categoryId !== '') {
+                url += `?category_id=${categoryId}`;
+            }
+
+            try {
+                const res = await apiFetch(url);
+                if (!res) return;
+                const body = await res.json();
+                
+                const list = document.getElementById('product-list');
+                if (!list) return;
+
+                if (!body.data || body.data.length === 0) {
+                    list.innerHTML = '<p>No products found in this category.</p>';
+                    return;
+                }
+
+                // Map products data to HTML card components
+                list.innerHTML = body.data.map(product => `
+                    <div class="product-card">
+                        <div>
+                            <div class="product-title">${escapeHtml(product.name)}</div>
+                            <div class="product-price">BHD ${Number(product.price).toFixed(3)}</div>
+                            <div class="product-stock">Stock: ${product.stock}</div>
+                        </div>
+                        <button class="details-btn" onclick="viewProductDetails(${product.id})">View Details</button>
+                    </div>
+                `).join('');
+            } catch (err) {
+                console.error('Error loading products:', err);
+            }
+        }
+
+        // Handler when user clicks a category button
+        function filterByCategory(categoryId) {
+            currentCategoryId = categoryId;
+            loadCategories();
+            loadProducts(categoryId);
+        }
+
+        // Handler for viewing a single product details (fetches /api/catalog/products/{id})
+        async function viewProductDetails(productId) {
+            try {
+                const res = await apiFetch(`/api/catalog/products/${productId}`);
+                if (!res) return;
+                const product = await res.json();
+
+                if (product && product.name) {
+                    alert(`Product Details:\n\nName: ${product.name}\nPrice: BHD ${product.price}\nStock: ${product.stock}`);
+                }
+            } catch (err) {
+                console.error('Error fetching product details:', err);
+            }
+        }
+
+        // Initialize page content on DOM load
+        document.addEventListener('DOMContentLoaded', () => {
+            loadCategories();
+            loadProducts();
+        });
+    </script>
+</body>
+</html>

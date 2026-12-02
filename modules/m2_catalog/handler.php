@@ -21,8 +21,7 @@ if ($method === 'GET' && $rest === '/categories') {
 // 2. GET /products/{id}
 if (
     $method === 'GET'
-    && preg_match('#^/products/(\d+)$', $rest, $matches)
-) {
+&& preg_match('#^/?(?:products/)?(\d+)$#', trim($rest), $matches)) {
     $productId = (int) $matches[1];
 
     $stmt = db()->prepare(

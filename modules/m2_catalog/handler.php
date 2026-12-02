@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-$rest = $GLOBALS['__route']['rest'] ?? '';
+$rest = is_array($GLOBALS['__route__'] ?? null) ? ($GLOBALS['__route__']['rest'] ?? '') : ($GLOBALS['__route__'] ?? '');
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
 // 1. GET /categories 
@@ -39,7 +39,7 @@ if ($method === 'GET' && ($rest === '/products' || $rest === '' || $rest === '/'
     }
 
     if ($search !== null && $search !== '') {
-        $sql .= " AND name LIKE ?";
+        $sql .= " AND LOWER(name) LIKE LOWER(?)";
         $params[] = '%' . $search . '%';
     }
 

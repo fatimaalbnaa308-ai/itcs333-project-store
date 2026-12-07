@@ -10,7 +10,7 @@ function m3_require_user(): int
     if (!empty($_SESSION['user_id'])) {
         return (int) $_SESSION['user_id'];
     }
-    return 1;
+    send_error(401, 'UNAUTHORIZED');
 }
 
 function m3_parse_positive_int($value): ?int

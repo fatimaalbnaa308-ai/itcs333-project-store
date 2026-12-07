@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Campus Marketplace — Cart</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; }
+    header { padding: 16px 24px; border-bottom: 2px solid #1a4f8a; }
+    main { padding: 24px; }
+    .error-banner { background: #fdecea; color: #b71c1c; border: 1px solid #f5c6c0;
+      padding: 10px 14px; border-radius: 4px; margin: 12px 0; display: none; }
+    #status-msg { margin: 10px 0; color: #374151; }
+    .add-box { display: flex; gap: 8px; margin: 14px 0; flex-wrap: wrap; }
+    input[type="number"] { width: 100px; padding: 6px; }
+    button { padding: 6px 12px; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { border-bottom: 1px solid #ccc; padding: 8px; text-align: left; }
+    .total-row { margin-top: 14px; font-size: 18px; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Campus Marketplace</h1>
+    <nav id="nav"></nav>
+  </header>
+  <main>
+    <div id="error-banner" class="error-banner" role="alert"></div>
+    <section id="app">
+      <h2>Shopping Cart</h2>
+      <div id="status-msg"></div>
+
+      <div class="add-box">
+        <input id="product-id-input" type="number" min="1" placeholder="Product ID">
+        <input id="qty-input" type="number" min="1" value="1" placeholder="Qty">
+        <button id="add-item-btn" type="button">Add Item</button>
+        <button id="refresh-cart-btn" type="button">Refresh</button>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Line ID</th>
+            <th>Product ID</th>
+            <th>Unit Price</th>
+            <th>Qty</th>
+            <th>Subtotal</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="cart-items-body"></tbody>
+      </table>
+
+      <div class="total-row">Total: $<span id="cart-total">0.00</span></div>
+    </section>
+  </main>
+  <script src="../app.js"></script>
+  <script src="cart.js"></script>
+</body>
+</html>

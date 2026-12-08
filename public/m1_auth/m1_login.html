@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Log in — Campus Marketplace</title>
+  <link rel="stylesheet" href="m1_auth.css">
+</head>
+<body>
+  <header><h1>Campus Marketplace</h1></header>
+  <main>
+    <h2>Log in</h2>
+    <div id="error-banner" class="error-banner" role="alert"></div>
+
+    <form id="login-form" class="auth-form" novalidate>
+      <label for="username">Username</label>
+      <input id="username" name="username" type="text" autocomplete="username" required>
+
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required>
+
+      <div id="form-error" class="field-error" role="alert"></div>
+      <button type="submit" id="submit-btn">Log in</button>
+    </form>
+
+    <p class="auth-link">No account? <a href="m1_register.html">Register</a></p>
+  </main>
+
+  <script src="../app.js"></script>
+  <script>
+    document.getElementById('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('submit-btn');
+      const err = document.getElementById('form-error');
+      err.textContent = '';
+      hideBanner();
+      btn.disabled = true;
+
+      const res = await apiFetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: document.getElementById('username').value.trim(),
+          password: document.getElementById('password').value
+        })
+      });
+      btn.disabled = false;
+      if (!res) return; // apiFetch already showed the banner
+
+      if (res.ok) {
+        window.location.href = '../index.html';
+      } else if (res.status === 401) {
+        err.textContent = 'Wrong username or password.';
+      } else {
+        err.textContent = 'Could not log in. Please try again.';
+      }
+    });
+  </script>
+</body>
+</html>

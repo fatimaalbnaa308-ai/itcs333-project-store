@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Register — Campus Marketplace</title>
+  <link rel="stylesheet" href="m1_auth.css">
+</head>
+<body>
+  <header><h1>Campus Marketplace</h1></header>
+  <main>
+    <h2>Create an account</h2>
+    <div id="error-banner" class="error-banner" role="alert"></div>
+
+    <form id="register-form" class="auth-form" novalidate>
+      <label for="username">Username</label>
+      <input id="username" name="username" type="text" autocomplete="username" required>
+      <div id="err-username" class="field-error"></div>
+
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="new-password" required>
+      <div id="err-password" class="field-error"></div>
+
+      <label for="confirm">Confirm password</label>
+      <input id="confirm" name="confirm" type="password" autocomplete="new-password" required>
+      <div id="err-confirm" class="field-error"></div>
+
+      <div id="form-error" class="field-error" role="alert"></div>
+      <button type="submit" id="submit-btn">Register</button>
+    </form>
+
+    <p class="auth-link">Already registered? <a href="m1_login.html">Log in</a></p>
+  </main>
+
+  <script src="../app.js"></script>
+  <script>
+    const FIELDS = ['username', 'password', 'confirm'];
+
+    function setError(field, msg) {
+      document.getElementById('err-' + field).textContent = msg;
+      document.getElementById(field).classList.toggle('invalid', !!msg);
+    }
+
+    document.getElementById('register-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      FIELDS.forEach((f) => setError(f, ''));
+      document.getElementById('form-error').textContent = '';
+      hideBanner();
+
+      const username = document.getElementById('username').value.trim();
+      const password = document.getElementById('password').value;
+      const confirm = document.getElementById('confirm').value;
+
+      let ok = true;
+      if (!username) { setError('username', 'Username is required.'); ok = false; }
+      if (!password) { setError('password', 'Password is required.'); ok = false; }
+      if (password && password !== confirm) { setError('confirm', 'Passwords do not match.'); ok = false; }
+      if (!ok) return;
+
+      const btn = document.getElementById('submit-btn');
+      btn.disabled = true;
+      const res = await apiFetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
+      });
+      btn.disabled = false;
+      if (!res) return; // banner already shown
+
+      const body = await res.json().catch(() => ({}));
+      if (res.status === 201) {
+        window.location.href = 'm1_login.html';
+      } else if (res.status === 409) {
+        setError('username', 'That username is taken.');
+      } else if (res.status === 422 && body.fields) {
+        Object.keys(body.fields).forEach((f) => setError(f, 'This field is required.'));
+      } else {
+        document.getElementById('form-error').textContent = 'Could not register. Please try again.';
+      }
+    });
+  </script>
+</body>
+</html>

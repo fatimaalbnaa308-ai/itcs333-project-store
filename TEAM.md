@@ -5,7 +5,7 @@
 |---|---|---|
 | 20XXXXXX |  | m1_auth |
 | 202402246 | Mariam Mansoor | m2_catalog |
-| 20XXXXXX |  | m3_cart |
+| 202408623 | Batool Khalil  | m3_cart |
 | 20XXXXXX |  | m4_orders |
 | 202404554 | Fatima Abdulhadi Mahdi  | m5_admin |
 

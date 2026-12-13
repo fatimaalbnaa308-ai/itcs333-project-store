@@ -94,3 +94,4 @@ if ($method === 'GET' && $rest === '/me') {
 }
 
 send_error(404, 'NOT_FOUND');
+

@@ -100,11 +100,14 @@
 
 <!-- Header Component -->
      <header>
-        <a href="#" class="logo">Campus Marketplace</a>
+        <a href="/" class="logo">Campus Marketplace</a>
         <ul class="nav-links">
-            <li><a href="../index.html">Home</a></li>
-            <li><a href="#">Catalog</a></li>
-            <li><a href="#">Cart</a></li>
+            <li><a href="/">Home</a></li>
+            <li><a href="/catalog/index.html">Catalog</a></li>
+            <li><a href="/cart/index.html">Cart</a></li>
+            <li><a href="/m1_auth/m1_login.html">Login</a></li>
+            <li><a href="/m1_auth/m1_register.html">Register</a></li>
+
         </ul>
     </header>
 
@@ -207,8 +210,7 @@
                 const product = await res.json();
 
                 if (product && product.name) {
-                    alert(`Product Details:\n\nName: ${product.name}\nPrice: BHD ${product.price}\nStock: ${product.stock}`);
-                }
+                alert(`Product Details:\n\nID: ${product.id}\nName: ${product.name}\nPrice: BHD ${product.price}\nStock: ${product.stock}`);                }
             } catch (err) {
                 console.error('Error fetching product details:', err);
             }

@@ -38,13 +38,14 @@ function m3_format_line(array $row): array
         'id' => (int) $row['id'],
         'product_id' => (int) $row['product_id'],
         'qty' => $qty,
+        'quantity' => $qty,
         'unit_price' => $unitPrice,
         'subtotal' => round($unitPrice * $qty, 2),
     ];
 }
 
 switch (true) {
-    case $method === 'GET' && $rest === '': {
+    case $method === 'GET' && ($rest === '' || $rest === '/items'): {
         $userId = m3_require_user();
 
         $stmt = $pdo->prepare(
@@ -58,15 +59,16 @@ switch (true) {
         $lines = array_map('m3_format_line', $stmt->fetchAll());
         $total = round(array_sum(array_column($lines, 'subtotal')), 2);
 
-        send_json(200, ['data' => $lines, 'total' => $total]);
+        send_json(200, ['data' => $lines, 'items' => $lines, 'total' => $total]);
     }
 
-    case $method === 'POST' && $rest === '': {
+    case $method === 'POST' && ($rest === '' || $rest === '/items'): {
         $userId = m3_require_user();
         $body = json_body();
 
         $productId = m3_parse_positive_int($body['product_id'] ?? null);
-        $qty = m3_parse_positive_int($body['qty'] ?? null);
+        $rawQty = $body['qty'] ?? ($body['quantity'] ?? null);
+        $qty = m3_parse_positive_int($rawQty);
 
         if ($productId === null) {
             send_error(422, 'VALIDATION', ['fields' => ['product_id' => 'required']]);
@@ -117,11 +119,12 @@ switch (true) {
         ]));
     }
 
-    case $method === 'PATCH' && preg_match('#^/(\d+)$#', $rest, $matches): {
+    case $method === 'PATCH' && preg_match('#^/(?:items/)?(\d+)$#', $rest, $matches): {
         $userId = m3_require_user();
         $itemId = (int) $matches[1];
         $body = json_body();
-        $qty = m3_parse_positive_int($body['qty'] ?? null);
+        $rawQty = $body['qty'] ?? ($body['quantity'] ?? null);
+        $qty = m3_parse_positive_int($rawQty);
 
         if ($qty === null) {
             send_error(422, 'VALIDATION', ['fields' => ['qty' => 'must be >= 1']]);
@@ -151,7 +154,7 @@ switch (true) {
         ]));
     }
 
-    case $method === 'DELETE' && preg_match('#^/(\d+)$#', $rest, $matches): {
+    case $method === 'DELETE' && preg_match('#^/(?:items/)?(\d+)$#', $rest, $matches): {
         $userId = m3_require_user();
         $itemId = (int) $matches[1];
 

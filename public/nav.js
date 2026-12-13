@@ -38,6 +38,7 @@
       ['/catalog/index.html', 'Catalog'],
       ['/cart/index.html', 'Cart']
     ];
+    if (user) links.push(['/orders/index.html', 'Orders']);
     if (user && user.is_admin) links.push(['/admin/index.html', 'Admin']);
 
     links.forEach(function (l) {

@@ -210,8 +210,7 @@
                 const product = await res.json();
 
                 if (product && product.name) {
-                    alert(`Product Details:\n\nName: ${product.name}\nPrice: BHD ${product.price}\nStock: ${product.stock}`);
-                }
+                alert(`Product Details:\n\nID: ${product.id}\nName: ${product.name}\nPrice: BHD ${product.price}\nStock: ${product.stock}`);                }
             } catch (err) {
                 console.error('Error fetching product details:', err);
             }

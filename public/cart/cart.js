@@ -1,5 +1,25 @@
 'use strict';
 
+let productNames = {};
+
+async function loadProductNames() {
+  try {
+    const res = await fetch('/api/catalog/products');
+    if (!res.ok) return;
+    const data = await res.json();
+    const list = Array.isArray(data) ? data : (data.products || data.items || []);
+    const map = {};
+    for (const p of list) {
+      if (p && p.id !== undefined) {
+        map[String(p.id)] = p.name || p.title || '';
+      }
+    }
+    productNames = map;
+  } catch (_) {
+    // Keep existing productNames fallback if catalog is unavailable
+  }
+}
+
 function setStatus(message) {
   const el = document.getElementById('status-msg');
   if (el) el.textContent = message || '';
@@ -14,7 +34,7 @@ function renderCart(payload) {
   const total = Number(payload && payload.total ? payload.total : 0);
 
   if (items.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="6">Your cart is empty.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="7">Your cart is empty.</td></tr>';
     totalEl.textContent = total.toFixed(2);
     return;
   }
@@ -22,6 +42,7 @@ function renderCart(payload) {
   tbody.innerHTML = items.map((item) => {
     const id = Number(item.id);
     const productId = Number(item.product_id);
+    const productName = productNames[String(productId)] || 'Unknown product';
     const qty = Number(item.qty);
     const unitPrice = Number(item.unit_price);
     const subtotal = Number(item.subtotal);
@@ -30,6 +51,7 @@ function renderCart(payload) {
       <tr data-line-id="${id}">
         <td>${escapeHtml(id)}</td>
         <td>${escapeHtml(productId)}</td>
+        <td>${escapeHtml(productName)}</td>
         <td>$${escapeHtml(unitPrice.toFixed(2))}</td>
         <td>
           <input type="number" min="1" step="1" value="${escapeHtml(qty)}" id="qty-${id}" />
@@ -84,6 +106,7 @@ async function loadCart() {
     setStatus('');
     return;
   }
+  await loadProductNames();
   renderCart(data);
   setStatus('');
 }

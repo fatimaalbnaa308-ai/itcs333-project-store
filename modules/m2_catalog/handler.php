@@ -1,15 +1,78 @@
 <?php
 declare(strict_types=1);
 
-/**
- * ITCS333 Project starter — m2_catalog handler (module under construction).
- * Implement the endpoints in contracts/ for your module.
- * The routing context is in $GLOBALS['__route'] ('area', 'rest', 'uri').
- * Use db() from src/db.php and the helpers in src/http.php.
- */
+$rest = is_array($GLOBALS['__route'] ?? null)
+    ? ($GLOBALS['__route']['rest'] ?? '')
+    : ($GLOBALS['__route'] ?? '');
 
-$rest = $GLOBALS['__route']['rest'] ?? '';
+$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
-// TODO: implement your module's endpoints here (see contracts/).
+// 1. GET /categories
+if ($method === 'GET' && $rest === '/categories') {
+    $stmt = db()->query(
+        "SELECT id, name FROM categories ORDER BY name ASC"
+    );
 
-send_error(501, 'NOT_IMPLEMENTED', ['module' => 'm2_catalog', 'rest' => $rest]);
+    $categories = $stmt->fetchAll();
+
+    send_json(200, ['data' => $categories]);
+}
+
+// 2. GET /products/{id}
+if (
+    $method === 'GET'
+&& preg_match('#^/?(?:products/)?(\d+)$#', trim($rest), $matches)) {
+    $productId = (int) $matches[1];
+
+    $stmt = db()->prepare(
+        "SELECT id, category_id, name, price, stock
+         FROM products
+         WHERE id = ?"
+    );
+
+    $stmt->execute([$productId]);
+    $product = $stmt->fetch();
+
+    if (!$product) {
+        send_error(404, 'NOT_FOUND');
+    }
+
+    send_json(200, $product);
+}
+
+// 3. GET /products
+if (
+    $method === 'GET'
+    && ($rest === '/products' || $rest === '' || $rest === '/')
+) {
+    $categoryId = $_GET['category_id'] ?? null;
+    $search = $_GET['q'] ?? null;
+
+    $sql = "SELECT id, category_id, name, price, stock
+            FROM products
+            WHERE 1=1";
+
+    $params = [];
+
+    if ($categoryId !== null && $categoryId !== '') {
+        $sql .= " AND category_id = ?";
+        $params[] = (int) $categoryId;
+    }
+
+    if ($search !== null && $search !== '') {
+        $sql .= " AND LOWER(name) LIKE LOWER(?)";
+        $params[] = '%' . $search . '%';
+    }
+
+    $sql .= " ORDER BY id DESC";
+
+    $stmt = db()->prepare($sql);
+    $stmt->execute($params);
+
+    $products = $stmt->fetchAll();
+
+    send_json(200, ['data' => $products]);
+}
+
+// 4. Not found
+send_error(404, 'NOT_FOUND');

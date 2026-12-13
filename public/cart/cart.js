@@ -23,6 +23,12 @@ function saveLocalCart(items) {
   } catch (_) {}
 }
 
+function setCartStatus(message) {
+  const el = document.getElementById('status-msg');
+  if (!el) return;
+  el.textContent = message || '';
+}
+
 function syncNextLineId(items) {
   let maxId = 0;
   for (const item of items) {
@@ -36,8 +42,10 @@ function syncNextLineId(items) {
 
 async function loadCatalogMap() {
   try {
-    const res = await fetch('/api/catalog/products');
-    if (!res.ok) return;
+    const res = await (typeof apiFetch === 'function'
+      ? apiFetch('/api/catalog/products')
+      : fetch('/api/catalog/products'));
+    if (!res || !res.ok) return;
     const data = await res.json();
     const list = Array.isArray(data)
       ? data
@@ -75,25 +83,27 @@ function formatMoney(value) {
   return `$${(Number.isFinite(num) ? num : 0).toFixed(2)}`;
 }
 
-function fixTotalLabel(grandTotal) {
+function updateTotalDisplay(grandTotal) {
   const totalEl = document.querySelector('#cart-total, #total-price, .cart-total');
   if (!totalEl) return;
-
-  const formatted = formatMoney(grandTotal);
+  const num = Number(grandTotal);
+  const cleanAmount = (Number.isFinite(num) ? num : 0).toFixed(2);
   const parentText = (totalEl.parentElement ? totalEl.parentElement.textContent : '') || '';
-  if (parentText.includes('Total:') && !totalEl.textContent.includes('Total:')) {
-    totalEl.textContent = formatted;
+  if (parentText.includes('$') && !totalEl.textContent.includes('$')) {
+    totalEl.textContent = cleanAmount;
   } else {
-    totalEl.textContent = `Total: ${formatted}`;
+    totalEl.textContent = `$${cleanAmount}`;
   }
 }
 
-function renderCart(items) {
+function renderCart(items, persistLocal = true) {
   currentItems = Array.isArray(items) ? items : [];
   syncNextLineId(currentItems);
-  saveLocalCart(currentItems);
+  if (persistLocal) {
+    saveLocalCart(currentItems);
+  }
 
-  const tbody = document.querySelector('#cart-body, #cart-items, tbody');
+  const tbody = document.querySelector('#cart-items-body, #cart-body, #cart-items, tbody');
   if (!tbody) return;
   tbody.innerHTML = '';
 
@@ -101,7 +111,7 @@ function renderCart(items) {
 
   if (!currentItems.length) {
     tbody.innerHTML = '<tr><td colspan="7">Cart is empty</td></tr>';
-    fixTotalLabel(0);
+    updateTotalDisplay(0);
     return;
   }
 
@@ -112,7 +122,7 @@ function renderCart(items) {
     const name = item.product_name || item.name || productNames[key] || `Product #${productId}`;
     const unitPrice = Number(item.unit_price ?? item.price ?? productPrices[key] ?? 0);
     const qty = Number(item.quantity ?? item.qty ?? 1);
-    const lineSubtotal = unitPrice * qty;
+    const lineSubtotal = Number(item.subtotal ?? (unitPrice * qty));
 
     if (Number.isFinite(lineSubtotal)) {
       grandTotal += lineSubtotal;
@@ -120,40 +130,50 @@ function renderCart(items) {
 
     const tr = document.createElement('tr');
     tr.innerHTML = `
-      <td>${lineId}</td>
-      <td>${productId}</td>
-      <td>${name}</td>
+      <td>${escapeHtml(lineId)}</td>
+      <td>${escapeHtml(productId)}</td>
+      <td>${escapeHtml(name)}</td>
       <td>${formatMoney(unitPrice)}</td>
       <td>
-        <input type="number" min="1" value="${qty}" data-line-id="${lineId}" class="qty-input" />
-        <button type="button" data-action="update" data-line-id="${lineId}">Update</button>
+        <input type="number" min="1" value="${escapeHtml(qty)}" data-line-id="${escapeHtml(lineId)}" class="qty-input" />
+        <button type="button" data-action="update" data-line-id="${escapeHtml(lineId)}">Update</button>
       </td>
       <td>${formatMoney(lineSubtotal)}</td>
       <td>
-        <button type="button" data-action="remove" data-line-id="${lineId}">Remove</button>
+        <button type="button" data-action="remove" data-line-id="${escapeHtml(lineId)}">Remove</button>
       </td>
     `;
     tbody.appendChild(tr);
   }
 
-  fixTotalLabel(grandTotal);
+  updateTotalDisplay(grandTotal);
 }
 
 async function fetchAndRenderCart() {
   await loadCatalogMap();
   try {
-    const res = await fetch('/api/cart', { credentials: 'same-origin' });
-    if (res.ok) {
+    const res = await (typeof apiFetch === 'function'
+      ? apiFetch('/api/cart', { credentials: 'same-origin' })
+      : fetch('/api/cart', { credentials: 'same-origin' }));
+
+    if (res && res.ok) {
+      if (typeof hideBanner === 'function') hideBanner();
       const data = await res.json();
       const apiItems = getCartItemsFromResponse(data);
-      if (apiItems.length > 0) {
-        renderCart(apiItems);
-        return;
+      renderCart(apiItems, true);
+      return;
+    }
+
+    if (res && res.status === 401) {
+      if (typeof showBanner === 'function') {
+        showBanner('Please log in to sync your cart with the server and place orders.');
       }
+      renderCart(loadLocalCart(), false);
+      return;
     }
   } catch (_) {}
 
-  renderCart(loadLocalCart());
+  renderCart(loadLocalCart(), false);
 }
 
 function addItemLocally(productId, quantity) {
@@ -175,36 +195,64 @@ function addItemLocally(productId, quantity) {
     });
   }
 
-  renderCart(currentItems);
+  renderCart(currentItems, true);
 }
 
 async function handleAddItem(event) {
   if (event) event.preventDefault();
+  setCartStatus('');
 
   const inputs = Array.from(document.querySelectorAll('input[type="number"], input:not([type])'));
-  const productInput = document.querySelector('#product-id, [name="product_id"]') || inputs[0];
-  const qtyInput = document.querySelector('#quantity, #qty, [name="quantity"], [name="qty"]') || inputs[1];
+  const productInput = document.querySelector('#product-id-input, #product-id, [name="product_id"]') || inputs[0];
+  const qtyInput = document.querySelector('#qty-input, #quantity, #qty, [name="quantity"], [name="qty"]') || inputs[1];
 
   const productId = Number(productInput ? productInput.value : 0);
   const quantity = Number(qtyInput ? qtyInput.value : 1);
 
-  if (!productId || quantity < 1) return;
+  if (!productId || quantity < 1) {
+    if (typeof showBanner === 'function') showBanner('Enter a valid Product ID and quantity (>= 1).');
+    return;
+  }
 
   try {
-    const res = await fetch('/api/cart/items', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'same-origin',
-      body: JSON.stringify({ product_id: productId, quantity })
-    });
+    const res = await (typeof apiFetch === 'function'
+      ? apiFetch('/api/cart/items', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ product_id: productId, quantity })
+        })
+      : fetch('/api/cart/items', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ product_id: productId, quantity })
+        }));
+
+    if (!res) return;
+    const data = await res.json().catch(() => ({}));
 
     if (res.ok) {
+      if (typeof hideBanner === 'function') hideBanner();
+      setCartStatus('Item added to cart.');
       await fetchAndRenderCart();
       return;
     }
-  } catch (_) {}
 
-  addItemLocally(productId, quantity);
+    if (res.status === 401) {
+      if (typeof showBanner === 'function') {
+        showBanner('Not logged in (401): item shown locally only, not saved in database for checkout.');
+      }
+      addItemLocally(productId, quantity);
+      return;
+    }
+
+    if (typeof showBanner === 'function') {
+      showBanner(data.error || `Failed to add item (${res.status}).`);
+    }
+  } catch (_) {
+    addItemLocally(productId, quantity);
+  }
 }
 
 async function handleTableClick(event) {
@@ -214,6 +262,7 @@ async function handleTableClick(event) {
   const action = btn.dataset.action;
   const lineId = String(btn.dataset.lineId || '');
   if (!lineId) return;
+  setCartStatus('');
 
   if (action === 'update') {
     const row = btn.closest('tr');
@@ -222,41 +271,85 @@ async function handleTableClick(event) {
     if (quantity < 1) return;
 
     try {
-      const res = await fetch(`/api/cart/items/${encodeURIComponent(lineId)}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({ quantity })
-      });
+      const res = await (typeof apiFetch === 'function'
+        ? apiFetch(`/api/cart/items/${encodeURIComponent(lineId)}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({ quantity })
+          })
+        : fetch(`/api/cart/items/${encodeURIComponent(lineId)}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({ quantity })
+          }));
+
+      if (!res) return;
+      const data = await res.json().catch(() => ({}));
+
       if (res.ok) {
+        if (typeof hideBanner === 'function') hideBanner();
+        setCartStatus('Quantity updated.');
         await fetchAndRenderCart();
         return;
       }
-    } catch (_) {}
 
-    const target = currentItems.find(
-      (it) => String(it.id ?? it.line_id ?? it.cart_item_id) === lineId
-    );
-    if (target) {
-      target.quantity = quantity;
-      renderCart(currentItems);
-    }
+      if (res.status === 401 || res.status === 404) {
+        const target = currentItems.find(
+          (it) => String(it.id ?? it.line_id ?? it.cart_item_id) === lineId
+        );
+        if (target) {
+          target.quantity = quantity;
+          renderCart(currentItems, true);
+        }
+        if (typeof showBanner === 'function') {
+          showBanner(data.error || `Updated locally only (${res.status}).`);
+        }
+        return;
+      }
+
+      if (typeof showBanner === 'function') {
+        showBanner(data.error || `Failed to update item (${res.status}).`);
+      }
+    } catch (_) {}
   } else if (action === 'remove') {
     try {
-      const res = await fetch(`/api/cart/items/${encodeURIComponent(lineId)}`, {
-        method: 'DELETE',
-        credentials: 'same-origin'
-      });
+      const res = await (typeof apiFetch === 'function'
+        ? apiFetch(`/api/cart/items/${encodeURIComponent(lineId)}`, {
+            method: 'DELETE',
+            credentials: 'same-origin'
+          })
+        : fetch(`/api/cart/items/${encodeURIComponent(lineId)}`, {
+            method: 'DELETE',
+            credentials: 'same-origin'
+          }));
+
+      if (!res) return;
+      const data = await res.json().catch(() => ({}));
+
       if (res.ok) {
+        if (typeof hideBanner === 'function') hideBanner();
+        setCartStatus('Item removed.');
         await fetchAndRenderCart();
         return;
       }
-    } catch (_) {}
 
-    const filtered = currentItems.filter(
-      (it) => String(it.id ?? it.line_id ?? it.cart_item_id) !== lineId
-    );
-    renderCart(filtered);
+      if (res.status === 401 || res.status === 404) {
+        const filtered = currentItems.filter(
+          (it) => String(it.id ?? it.line_id ?? it.cart_item_id) !== lineId
+        );
+        renderCart(filtered, true);
+        if (typeof showBanner === 'function') {
+          showBanner(data.error || `Removed locally only (${res.status}).`);
+        }
+        return;
+      }
+
+      if (typeof showBanner === 'function') {
+        showBanner(data.error || `Failed to remove item (${res.status}).`);
+      }
+    } catch (_) {}
   }
 }
 
@@ -268,9 +361,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.querySelector('#add-item-btn, #add-btn') ||
     buttons.find((b) => /add/i.test(b.textContent || ''));
   const refreshBtn =
-    document.querySelector('#refresh-cart, #refresh-btn') ||
+    document.querySelector('#refresh-cart-btn, #refresh-cart, #refresh-btn') ||
     buttons.find((b) => /refresh/i.test(b.textContent || ''));
-  const tbody = document.querySelector('#cart-body, #cart-items, tbody');
+  const tbody = document.querySelector('#cart-items-body, #cart-body, #cart-items, tbody');
 
   if (addBtn) {
     addBtn.addEventListener('click', handleAddItem);

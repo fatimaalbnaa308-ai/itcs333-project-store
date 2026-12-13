@@ -19,7 +19,7 @@ function m5_require_admin(PDO $pdo): int
  
     if (!$user || (int) $user['is_admin'] !== 1) {
         send_error(403, 'FORBIDDEN');
-    }
+}
  
     return $user_id;
 }
